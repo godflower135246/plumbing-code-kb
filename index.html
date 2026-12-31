@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>建築物給水排水設備設計技術規範智庫</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; background: #f4f6f8; color: #1f2937; height: 100vh; display: flex; flex-direction: column; }
+  header { background: #14532d; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 17px; font-weight: 600; }
+  header .sub { font-size: 12px; opacity: .85; margin-top: 2px; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  #chat { flex: 1; overflow-y: auto; padding: 20px; max-width: 900px; width: 100%; margin: 0 auto; }
+  .msg { margin-bottom: 16px; display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .bubble { max-width: 88%; padding: 12px 16px; border-radius: 12px; line-height: 1.7; font-size: 15px; word-break: break-word; }
+  .user .bubble { background: #14532d; color: #fff; border-bottom-right-radius: 2px; }
+  .bot .bubble { background: #fff; border: 1px solid #e5e7eb; border-bottom-left-radius: 2px; white-space: pre-wrap; }
+  .bot .bubble img { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; margin: 8px 0; }
+  .hint { text-align: center; color: #6b7280; font-size: 14px; margin: 40px 0; line-height: 2; }
+  .hint button { margin: 4px; padding: 6px 14px; border: 1px solid #d1d5db; background: #fff; border-radius: 999px; cursor: pointer; font-size: 14px; }
+  .hint button:hover { border-color: #14532d; color: #14532d; }
+  #inputbar { background: #fff; border-top: 1px solid #e5e7eb; padding: 14px 20px; }
+  #inputwrap { max-width: 900px; margin: 0 auto; display: flex; gap: 10px; }
+  #q { flex: 1; padding: 12px 16px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 15px; outline: none; }
+  #q:focus { border-color: #14532d; }
+  #send { background: #14532d; color: #fff; border: none; border-radius: 10px; padding: 0 24px; font-size: 15px; cursor: pointer; }
+  #send:disabled { opacity: .5; cursor: not-allowed; }
+  #settings { display: none; background: #fffbeb; border-bottom: 1px solid #fde68a; padding: 14px 20px; font-size: 14px; }
+  #settings .row { max-width: 900px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #apikey { flex: 1; min-width: 260px; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+  #settings button { background: #14532d; color: #fff; border: none; border-radius: 8px; padding: 9px 18px; cursor: pointer; }
+  footer { text-align: center; font-size: 12px; color: #9ca3af; padding: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>建築物給水排水設備設計技術規範智庫</h1>
+    <div class="sub">只呈現對應條文點號與內文，不解釋、不判讀</div>
+  </div>
+  <div>
+    <button onclick="newChat()">新對話</button>
+    <button onclick="toggleSettings()">設定</button>
+  </div>
+</header>
+<div id="settings">
+  <div class="row">
+    <span>Dify API Key（app- 開頭，存在你自己的瀏覽器）：</span>
+    <input id="apikey" type="password" placeholder="app-xxxxxxxx">
+    <button onclick="saveKey()">儲存</button>
+  </div>
+</div>
+<div id="chat">
+  <div class="hint" id="hint">
+    輸入問題，智庫會找出對應條文原文。<br>
+    <button onclick="ask(this.textContent)">得不設立通氣管的條件</button>
+    <button onclick="ask(this.textContent)">存水彎水封深度要幾公分</button>
+    <button onclick="ask(this.textContent)">圖4-5迴旋方式的圖</button>
+    <button onclick="ask(this.textContent)">油脂截留器設置場所</button>
+  </div>
+</div>
+<div id="inputbar">
+  <div id="inputwrap">
+    <input id="q" placeholder="輸入問題，例如：清潔口間距規定" onkeydown="if(event.key==='Enter')send()">
+    <button id="send" onclick="send()">送出</button>
+  </div>
+</div>
+<footer>條文來源：建築物給水排水設備設計技術規範（111.12.29 修正版）</footer>
+<script>
+let conversationId = localStorage.getItem('kb_conv') || '';
+const chat = document.getElementById('chat');
+function toggleSettings() {
+  const s = document.getElementById('settings');
+  s.style.display = s.style.display === 'block' ? 'none' : 'block';
+  document.getElementById('apikey').value = localStorage.getItem('dify_key') || '';
+}
+function saveKey() {
+  localStorage.setItem('dify_key', document.getElementById('apikey').value.trim());
+  toggleSettings();
+  addMsg('bot', 'API Key 已儲存，可以開始提問。');
+}
+function newChat() {
+  conversationId = '';
+  localStorage.removeItem('kb_conv');
+  chat.innerHTML = '';
+  addMsg('bot', '已開始新對話。');
+}
+function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function render(t) {
+  let h = esc(t);
+  h = h.replace(/!\[([^\]]*)\]\((https?:[^)\s]+)\)/g, '<img alt="$1" src="$2">');
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  return h;
+}
+function addMsg(who, text) {
+  const hint = document.getElementById('hint');
+  if (hint) hint.remove();
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.innerHTML = '<div class="bubble"></div>';
+  const b = d.querySelector('.bubble');
+  if (who === 'bot') b.innerHTML = render(text); else b.textContent = text;
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return b;
+}
+function ask(t) { document.getElementById('q').value = t; send(); }
+async function send() {
+  const q = document.getElementById('q');
+  const text = q.value.trim();
+  if (!text) return;
+  const key = localStorage.getItem('dify_key') || '';
+  if (!key) { toggleSettings(); addMsg('bot', '請先在上方設定填入 Dify API Key（Dify 應用 → 存取 API → API 金鑰）。'); return; }
+  q.value = '';
+  addMsg('user', text);
+  const btn = document.getElementById('send');
+  btn.disabled = true;
+  const bubble = addMsg('bot', '查詢中…');
+  try {
+    const resp = await fetch('https://api.dify.ai/v1/chat-messages', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inputs: {}, query: text, response_mode: 'streaming', conversation_id: conversationId, user: 'kb-web' })
+    });
+    if (!resp.ok) throw new Error('API 回應 ' + resp.status + '，請確認 API Key 是否正確。');
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', answer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        try {
+          const j = JSON.parse(line.slice(5));
+          if (j.conversation_id) { conversationId = j.conversation_id; localStorage.setItem('kb_conv', conversationId); }
+          if (j.event === 'message' || j.event === 'agent_message') {
+            answer += j.answer || '';
+            bubble.innerHTML = render(answer);
+            chat.scrollTop = chat.scrollHeight;
+          }
+          if (j.event === 'error') throw new Error(j.message || 'Dify 錯誤');
+        } catch (e) { if (e.message && e.message.indexOf('JSON') < 0) throw e; }
+      }
+    }
+    if (!answer) bubble.textContent = '本規範未找到對應條文。';
+  } catch (e) {
+    bubble.textContent = '查詢失敗：' + e.message;
+  } finally {
+    btn.disabled = false;
+    q.focus();
+  }
+}
+</script>
+</body>
+</html>
