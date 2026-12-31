@@ -89,6 +89,7 @@ function newChat() {
 }
 function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function render(t) {
+  t = t.replace(/(\S+\|\S+)\s+(?=\S+\|)/g, '$1\n');
   const lines = t.split('\n');
   let out = [], table = [];
   function flush() {
