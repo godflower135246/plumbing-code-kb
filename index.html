@@ -132,20 +132,18 @@ async function send() {
   const q = document.getElementById('q');
   const text = q.value.trim();
   if (!text) return;
-  const key = localStorage.getItem('dify_key') || '';
-  if (!key) { toggleSettings(); addMsg('bot', '請先在上方設定填入 Dify API Key（Dify 應用 → 存取 API → API 金鑰）。'); return; }
   q.value = '';
   addMsg('user', text);
   const btn = document.getElementById('send');
   btn.disabled = true;
   const bubble = addMsg('bot', '查詢中…');
   try {
-    const resp = await fetch('https://api.dify.ai/v1/chat-messages', {
+    const resp = await fetch('https://plumbing-kb-proxy.godflower135246.workers.dev/', {
       method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ inputs: {}, query: text, response_mode: 'streaming', conversation_id: conversationId, user: 'kb-web' })
     });
-    if (!resp.ok) throw new Error('API 回應 ' + resp.status + '，請確認 API Key 是否正確。');
+    if (!resp.ok) throw new Error('API 回應 ' + resp.status);
     const reader = resp.body.getReader();
     const dec = new TextDecoder();
     let buf = '', answer = '';
