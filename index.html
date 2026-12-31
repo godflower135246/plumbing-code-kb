@@ -112,6 +112,7 @@ function render(t) {
   let h = out.join('\n');
   h = h.replace(/!\[([^\]]*)\]\((https?:[^)\s]+)\)/g, '<img alt="$1" src="$2">');
   h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  h = h.replace(/(但[^。]*。)/g, '<mark>$1</mark>');
   return h;
 }
 function addMsg(who, text) {
@@ -121,7 +122,7 @@ function addMsg(who, text) {
   d.className = 'msg ' + who;
   d.innerHTML = '<div class="bubble"></div>';
   const b = d.querySelector('.bubble');
-  if (who === 'bot') b.innerHTML = render(text); else b.textContent = text;
+  if (who === 'bot') { b.innerHTML = render(text); const cp = document.createElement('button'); cp.textContent = '複製'; cp.style.cssText = 'display:block;margin-top:8px;font-size:12px;padding:4px 10px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer'; cp.onclick = () => { navigator.clipboard.writeText(b.innerText.replace(/複製$/, '')); cp.textContent = '已複製'; }; b.appendChild(cp); } else b.textContent = text;
   chat.appendChild(d);
   chat.scrollTop = chat.scrollHeight;
   return b;
