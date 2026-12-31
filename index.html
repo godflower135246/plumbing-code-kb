@@ -143,7 +143,7 @@ function render(t) {
     table = [];
   }
   for (const line of lines) {
-    if ((line.match(/\|/g) || []).length >= 2) table.push(line.trim());
+    if ((line.match(/\|/g) || []).length >= 1 && !line.includes('。')) table.push(line.trim());
     else { flush(); out.push(esc(line)); }
   }
   flush();
