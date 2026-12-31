@@ -100,7 +100,7 @@ function render(t) {
     if (seen.has(ref) || !FIGMAP[ref]) continue;
     seen.add(ref);
     if (t.includes(FIGMAP[ref][1])) continue;
-    t += '\n\n' + ref + ' ' + FIGMAP[ref][0] + '\n![規範圖](https://drive.google.com/thumbnail?id=' + FIGMAP[ref][1] + '&sz=w1600)';
+    t += (t.includes(ref + ' ' + FIGMAP[ref][0]) ? '' : '\n\n' + ref + ' ' + FIGMAP[ref][0]) + '\n![規範圖](https://drive.google.com/thumbnail?id=' + FIGMAP[ref][1] + '&sz=w1600)';
   }
   t = t.replace(/(\S+\|\S+)\s+(?=\S+\|)/g, '$1\n');
   const lines = t.split('\n');
