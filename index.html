@@ -93,15 +93,35 @@ function render(t) {
   // 排版：【章節路徑】條號 規定/說明 → 標題行 + 內文，段與段空行
   t = t.replace(/【[^】]*?([1-4]\.\d+\.\d+|A\d+\.\d+)】\s*\1\s*(規定|說明)?\s*/g, '\n\n建築物給水排水設備設計技術規範 $1 ：\n');
   t = t.replace(/^\n+/, '');
-  // 圖自動帶出：內文提到圖號就附圖（去重）
-  const seen = new Set();
-  const figRefs = [...t.matchAll(/圖(?:A-\d+|\d+-\d+(?:-\d+)?)/g)].map(m => m[0]);
-  for (const ref of figRefs) {
-    if (seen.has(ref) || !FIGMAP[ref]) continue;
-    seen.add(ref);
-    if (t.includes(FIGMAP[ref][1])) continue;
-    t += (t.includes(ref + ' ' + FIGMAP[ref][0]) ? '' : '\n\n' + ref + ' ' + FIGMAP[ref][0]) + '\n![規範圖](https://drive.google.com/thumbnail?id=' + FIGMAP[ref][1] + '&sz=w1600)';
+  // 圖表跟著條文：表格依「對應條文」移到該條文段後，圖依內文提及插入該段末
+  const segRe = /(?=建築物給水排水設備設計技術規範 [1-4]\.\d+\.\d+ ：|表(?:A-\d+|\d+-\d+) )/g;
+  let segs = t.split(segRe).map(x => x.trim()).filter(Boolean);
+  const tables = [];
+  segs = segs.filter(seg => {
+    const m = seg.match(/^表(?:A-\d+|\d+-\d+)[^\n]*對應條文 ([1-4]\.\d+\.\d+)/);
+    if (m) { tables.push({ clause: m[1], seg }); return false; }
+    return true;
+  });
+  const outSegs = [];
+  for (const seg of segs) {
+    let cur = seg;
+    const hm = seg.match(/^建築物給水排水設備設計技術規範 ([1-4]\.\d+\.\d+) ：/);
+    // 圖插入本段末
+    const refs = [...new Set([...cur.matchAll(/圖(?:A-\d+|\d+-\d+(?:-\d+)?)/g)].map(m => m[0]))];
+    for (const ref of refs) {
+      if (!FIGMAP[ref] || cur.includes(FIGMAP[ref][1])) continue;
+      if (!cur.includes(ref + ' ' + FIGMAP[ref][0])) cur += '\n' + ref + ' ' + FIGMAP[ref][0];
+      cur += '\n![規範圖](https://drive.google.com/thumbnail?id=' + FIGMAP[ref][1] + '&sz=w1600)';
+    }
+    outSegs.push(cur);
+    if (hm) {
+      for (const tb of tables.filter(x => x.clause === hm[1])) outSegs.push(tb.seg);
+    }
   }
+  for (const tb of tables) {
+    if (!outSegs.includes(tb.seg)) outSegs.push(tb.seg);
+  }
+  t = outSegs.join('\n\n');
   t = t.replace(/(\S+\|\S+)\s+(?=\S+\|)/g, '$1\n');
   const lines = t.split('\n');
   let out = [], table = [];
